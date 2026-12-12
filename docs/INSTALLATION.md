@@ -45,7 +45,6 @@ Reference installation values are:
 | Empty current | 4.00 mA |
 | Full current | 11.50 mA |
 | Sense resistor | 120 ohm |
-| Refill threshold | 75 L |
 | Publish interval | 5 minutes |
 | Telemetry/offline timeout | 15 minutes |
 | Estimation reserve | 10% |
@@ -71,7 +70,6 @@ Confirm:
 - Raw ADC, voltage and current are plausible.
 - Water depth, percentage and available litres follow physical level changes.
 - Low Water uses the intended threshold.
-- A real refill above the configured threshold produces one completed refill-history event.
 - Loss of telemetry preserves last-known values but marks them stale/offline.
 - Telemetry recovery returns the device online automatically.
 

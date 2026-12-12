@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.0.0 — Unreleased
+
+- Remove inferred refill detection, six related entities, configuration, timers and event history because physical refill accuracy cannot be assured from level telemetry alone.
+- Migrate existing configuration entries and remove only obsolete refill entities; retain calibration, remaining entity identities and measurement snapshots. Back up Home Assistant before upgrading; direct downgrade is not supported after migration.
+- Simplify options flow and keep telemetry expiry, low-water hysteresis, optional temperature compensation and raw MQTT diagnostics unchanged.
+- Retain reference Arduino firmware 6.1.0 and its existing MQTT payload.
+- Replace refill regressions with monitoring, persistence and migration checks.
+
 ## 1.0.0 — 2026-10-17
 
 - Promote JoJo Tank Monitor to the first stable Home Assistant integration release after clean-install acceptance testing on a fresh Home Assistant OS/HACS environment.

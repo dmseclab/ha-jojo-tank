@@ -1,6 +1,6 @@
 # Clean-install validation
 
-This is the end-to-end acceptance test for the JoJo Tank Monitor v1 release candidate. It uses a **real Home Assistant runtime and the real custom integration**. Only the Arduino telemetry is simulated.
+This is the end-to-end acceptance test for the JoJo Tank Monitor v2 release candidate. It uses a **real Home Assistant runtime and the real custom integration**. Only the Arduino telemetry is simulated.
 
 The purpose is to prove that a new user can install, configure and operate the integration without access to the reference tank hardware.
 
@@ -29,7 +29,7 @@ Do not point the simulated integration at the production tank topic.
 3. Restart Home Assistant if HACS requests it.
 4. Go to **Settings -> Devices & services -> Add Integration** and select **JoJo Tank Monitor**.
 5. Configure the test entry with MQTT topic `jojo_test/sensor/tank/state`.
-6. Use the reference values unless deliberately testing another tank: 5250 L capacity, 1900 mm height, 4.00 mA empty, 11.50 mA full, 120 ohm sense resistor, 75 L refill threshold and 15-minute telemetry timeout.
+6. Use the reference values unless deliberately testing another tank: 5250 L capacity, 1900 mm height, 4.00 mA empty, 11.50 mA full, 120 ohm sense resistor and 15-minute telemetry timeout.
 7. Leave temperature compensation disabled for the baseline test.
 
 ## Simulator
@@ -56,17 +56,15 @@ Publish the `low` scenario enough times for the integration to process the state
 
 Pass when the calculated tank level falls and Low Water follows the configured threshold/hysteresis behaviour.
 
-### 3. Refill detection
+### 3. Rising water and low-water recovery
 
 Run:
 
 ```bash
-python tools/mqtt_simulator.py --host MQTT_BROKER --topic jojo_test/sensor/tank/state refill
+python tools/mqtt_simulator.py --host MQTT_BROKER --topic jojo_test/sensor/tank/state recovery
 ```
 
-This sends a deterministic low-to-higher sequence with increasing uptime. Refill detection intentionally uses filtering and sustained confirmation. Use the test instance's configured refill timeout when waiting for close-out.
-
-Pass when one completed refill is recorded, its amount is above the configured threshold and the refill history contains one corresponding event rather than several duplicate events.
+Pass when rising tank values follow each valid reading and the Low Water sensor clears at the configured threshold plus hysteresis. No refill entities should be present.
 
 ### 4. Telemetry expiry / last-known values
 
@@ -76,21 +74,25 @@ Pass when Arduino Online changes to offline while the last valid measurement rem
 
 ### 5. Recovery
 
-Publish `normal` again with an uptime value newer than the prior sample.
+Publish `normal` again.
 
 Pass when Arduino Online recovers automatically, stale status clears and Last Reading advances.
 
 ### 6. Home Assistant restart persistence
 
-After at least one valid reading and completed refill event, restart Home Assistant without publishing a new live sample immediately.
+After at least one valid reading, restart Home Assistant without publishing a new live sample immediately.
 
-Pass when the stored last-known measurement and completed refill history return after restart, connectivity does not falsely claim a new live reading, and a later simulated live payload restores normal online operation.
+Pass when the stored last-known measurement and timestamp return after restart, connectivity does not falsely claim a new live reading, and a later simulated live payload restores normal online operation.
 
 ### 7. Options/configuration
 
 Change one non-destructive Tank Settings value, save it and verify the entities update/recalculate as expected. Restore the reference value afterwards.
 
 Pass when settings can be changed without recreating the integration.
+
+## Upgrade acceptance (v1 to v2)
+
+On an isolated v1.0.0 installation with non-default calibration/options and saved telemetry, take a backup and record the existing tank entity IDs. Upgrade without deleting the config entry. Verify settings and retained IDs are unchanged, the six obsolete refill entities and refill settings are removed, the last valid measurement/time survives, and connectivity only returns online after live telemetry. Confirm dashboards and automations no longer reference removed entities. A rollback requires the pre-upgrade backup.
 
 ## Release gate
 
