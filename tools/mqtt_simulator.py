@@ -45,13 +45,13 @@ def publish(args: argparse.Namespace, data: dict[str, object]) -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="JoJo Tank MQTT clean-install simulator")
-    parser.add_argument("scenario", choices=("normal", "low", "refill"))
+    parser.add_argument("scenario", choices=("normal", "low", "recovery"))
     parser.add_argument("--host", default="localhost", help="MQTT broker hostname/IP")
     parser.add_argument("--port", type=int, default=1883)
     parser.add_argument("--topic", default=DEFAULT_TOPIC)
     parser.add_argument("--username")
     parser.add_argument("--password")
-    parser.add_argument("--interval", type=float, default=2.0, help="seconds between refill test messages")
+    parser.add_argument("--interval", type=float, default=2.0, help="seconds between recovery test messages")
     parser.add_argument("--dry-run", action="store_true", help="print payloads without publishing")
     args = parser.parse_args()
 
@@ -67,9 +67,8 @@ def main() -> int:
     elif args.scenario == "low":
         sequence = [payload(110.0, 3900)]
     else:
-        # Start low, then provide a sustained increase. Repeated high readings
-        # allow the integration's median/sustained-confirmation logic to settle.
-        adcs = [170.0, 170.0, 170.0, 170.0, 170.0, 205.0, 220.0, 235.0, 250.0, 250.0, 250.0, 250.0, 250.0]
+        # Move from low water through the normal recovery threshold.
+        adcs = [110.0, 150.0, 205.0, 250.0, 280.0]
         sequence = [payload(adc, 4200 + i * 300) for i, adc in enumerate(adcs)]
 
     for index, data in enumerate(sequence):

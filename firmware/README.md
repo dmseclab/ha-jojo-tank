@@ -80,7 +80,7 @@ Current raw/diagnostic data includes:
 - Uptime
 - Firmware version
 
-Tank capacity, tank height, empty/full calibration, calculated percentage, available litres, water depth and refill detection belong to the Home Assistant integration rather than the Arduino firmware.
+Tank capacity, tank height, empty/full calibration, calculated percentage, available litres, and water depth belong to the Home Assistant integration rather than the Arduino firmware.
 
 The reference firmware publishes measurements every five minutes.
 

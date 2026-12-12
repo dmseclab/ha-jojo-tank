@@ -1,4 +1,4 @@
-"""Shared, finite tank calculations for sensors and refill detection."""
+"""Shared, finite tank calculations for tank sensors."""
 
 from __future__ import annotations
 

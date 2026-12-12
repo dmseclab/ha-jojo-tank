@@ -1,4 +1,4 @@
-"""Regression coverage for noise, refills, persistence and MQTT callbacks."""
+"""Regression coverage for measurements, persistence and MQTT callbacks."""
 
 import unittest
 
@@ -10,69 +10,18 @@ class MonitorTests(unittest.IsolatedAsyncioTestCase):
         Clock.reset()
         self.h = await Harness().setup()
 
-    def warm(self, volume=4500):
-        for _ in range(8):
+    async def test_rising_and_falling_levels_are_immediate(self):
+        for volume in (4500, 5000, 4600, 0, 5250):
             self.h.send(volume)
+            self.assertAlmostEqual(calculations.volume(self.h.runtime['latest'], self.h.entry), volume)
+            self.assertTrue(self.h.runtime['online'])
 
-    def refill(self):
-        self.warm()
-        for _ in range(6):
-            self.h.send(5000)
-
-    async def test_sustained_refill_closes_once_and_preserves_amount(self):
-        self.refill()
-        self.assertTrue(self.h.runtime['refilling'])
-        self.h.settle()
-        history = self.h.runtime['refill_history']
-        self.assertEqual(len(history), 1)
-        self.assertEqual(history[0]['amount_l'], 500)
-        for _ in range(20):
-            self.h.send(5000)
-        self.assertEqual(len(self.h.runtime['refill_history']), 1)
-
-    async def test_single_spike_and_sub_threshold_recovery_are_rejected(self):
-        self.warm()
-        self.h.send(5250)
-        for volume in [4500] * 6 + [4550] * 12:
-            self.h.send(volume)
-        self.h.settle()
-        self.assertEqual(self.h.runtime['refill_history'], [])
-
-    async def test_slow_refill_extends_timer_on_accumulated_rises(self):
-        self.refill()
-        for volume in range(5005, 5105, 5):
-            self.h.send(volume)
-            self.assertTrue(self.h.runtime['refilling'])
-        for _ in range(3):
-            self.h.send(5100)
-        self.h.settle()
-        self.assertEqual(self.h.runtime['refill_history'][0]['amount_l'], 600)
-
-    async def test_device_restart_rebaselines_without_a_refill(self):
-        for n in range(8):
-            self.h.send(4500, uptime=1000+n*300)
-        self.h.send(5000, uptime=1)
-        for n in range(8):
-            self.h.send(5000, uptime=301+n*300)
-        self.h.settle()
-        self.assertEqual(self.h.runtime['refill_history'], [])
-
-    async def test_duplicate_uptime_does_not_confirm_a_candidate(self):
-        self.warm()
-        for _ in range(10):
-            self.h.send(5000, uptime=10000)
-        self.assertFalse(self.h.runtime['refilling'])
-
-    async def test_retained_message_and_gap_rebaseline(self):
-        self.warm()
+    async def test_retained_payload_does_not_overwrite_live_measurement(self):
+        self.h.send(4500)
+        last = self.h.runtime['last_reading']
         self.h.send(5000, retain=True)
-        for _ in range(8):
-            self.h.send(4500)
-        self.h.send(5250, minutes=60)
-        for _ in range(8):
-            self.h.send(5250)
-        self.h.settle()
-        self.assertEqual(self.h.runtime['refill_history'], [])
+        self.assertAlmostEqual(calculations.volume(self.h.runtime['latest'], self.h.entry), 4500)
+        self.assertEqual(self.h.runtime['last_reading'], last)
 
     async def test_invalid_payload_does_not_replace_measurement_or_timestamp(self):
         self.h.send(4500)
@@ -93,41 +42,30 @@ class MonitorTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(entity._attr_native_value, first)
         self.assertFalse(entity._attr_should_poll)
 
-    async def test_clear_removes_events_and_candidate_baseline(self):
-        self.refill()
-        self.h.settle()
-        flow = config_flow.JoJoTankOptionsFlow()
-        flow.hass = self.h.hass
-        flow.config_entry = self.h.entry
-        await flow.async_step_reset_refill_history({'reset_refill_history': True})
-        self.assertEqual(self.h.runtime['refill_history'], [])
-        self.assertEqual(self.h.pending_data()['refill_history'], [])
-        self.assertIsNone(self.h.runtime['last_refill_time'])
-        for _ in range(8):
-            self.h.send(5000)
-        self.assertFalse(self.h.runtime['refilling'])
-
-    async def test_clear_during_active_refill_cancels_timer(self):
-        self.refill()
-        self.h.runtime['clear_refill_history']()
-        self.h.settle()
-        self.assertEqual(self.h.runtime['refill_history'], [])
-        self.assertEqual(self.h.runtime['last_refill_amount'], 0)
-
-    async def test_unload_flushes_then_restart_loads_history(self):
-        self.refill()
-        self.h.settle()
+    async def test_unload_flushes_measurement_and_unsubscribes(self):
+        self.h.send(4500)
+        last = self.h.runtime['last_reading']
         await integration.async_unload_entry(self.h.hass, self.h.entry)
         self.assertTrue(self.h.hass.unsubscribed)
         self.assertIsNone(self.h.hass.store.pending)
-        next_h = await Harness(saved=self.h.hass.store.saved).setup()
-        self.assertEqual(next_h.runtime['refill_history'][0]['amount_l'], 500)
-        self.assertEqual(next_h.runtime['last_refill_amount'], 500)
+        self.assertEqual(set(self.h.hass.store.saved), {'latest', 'last_reading'})
+        h = await Harness(saved=self.h.hass.store.saved).setup()
+        self.assertEqual(h.runtime['last_reading'], last)
+        self.assertAlmostEqual(calculations.volume(h.runtime['latest'], h.entry), 4500)
 
-    async def test_malformed_saved_state_and_history_are_tolerated(self):
-        h = await Harness(saved={'last_refill_amount':'NaN', 'last_refill_time':'bad', 'refill_history':[None, {}, {'time':'bad'}]}).setup()
-        self.assertEqual(h.runtime['last_refill_amount'], 0)
-        self.assertEqual(h.runtime['refill_history'], [])
+    async def test_legacy_storage_preserves_measurement_and_removes_history(self):
+        saved = {'latest': {'voltage_mv': 1200}, 'last_reading': Clock.now.isoformat(),
+                 'last_refill_amount': 500, 'last_refill_time': 'bad', 'refill_history': [{}]}
+        h = await Harness(saved=saved).setup()
+        self.assertEqual(set(h.hass.store.saved), {'latest', 'last_reading'})
+        self.assertAlmostEqual(calculations.volume(h.runtime['latest'], h.entry), 4200)
+        self.assertEqual(h.runtime['last_reading'], Clock.now)
+        self.assertFalse(h.runtime['online'])
+
+    async def test_malformed_saved_state_is_tolerated(self):
+        h = await Harness(saved={'latest': [], 'last_reading': 'bad'}).setup()
+        self.assertEqual(h.runtime['latest'], {})
+        self.assertIsNone(h.runtime['last_reading'])
 
     async def test_shared_current_fallback_and_low_water_hysteresis(self):
         low = binary_sensor.JoJoLowWaterBinarySensor(self.h.hass, self.h.entry)
@@ -144,21 +82,6 @@ class MonitorTests(unittest.IsolatedAsyncioTestCase):
             self.assertIsNone(calculations.volume({'voltage_mv':1380}, h.entry))
         values = dict(self.h.entry.data, sense_resistor=float('nan'))
         self.assertEqual(config_flow._validate(values), {'sense_resistor':'invalid_number'})
-
-    async def test_configured_threshold_has_no_hidden_floor(self):
-        self.warm()
-        for _ in range(8):
-            self.h.send(4600)
-        self.h.settle()
-        self.assertEqual(self.h.runtime['refill_history'][0]['amount_l'], 100)
-
-    async def test_explicit_210_threshold_rejects_100_l_rise(self):
-        self.h = await Harness(refill_threshold=210).setup()
-        self.warm()
-        for _ in range(8):
-            self.h.send(4600)
-        self.h.settle()
-        self.assertEqual(self.h.runtime['refill_history'], [])
 
     async def test_expiry_keeps_last_known_value_and_marks_offline(self):
         self.h.send(4500)

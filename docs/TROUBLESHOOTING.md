@@ -14,13 +14,13 @@ This is expected after telemetry expires. The integration preserves the last val
 
 ## No entities or no readings after installation
 
-Confirm the Home Assistant MQTT integration is configured and connected. Confirm JoJo Tank Monitor was added under **Settings -> Devices & services**, and verify its configured MQTT topic. The v1 firmware does not use Home Assistant MQTT Discovery; entity creation belongs to the custom integration.
+Confirm the Home Assistant MQTT integration is configured and connected. Confirm JoJo Tank Monitor was added under **Settings -> Devices & services**, and verify its configured MQTT topic. The custom integration creates its own entities; reference firmware 6.1.0 can also publish legacy MQTT Discovery when enabled.
 
 Use an MQTT client to inspect the configured state topic. A valid payload contains fields such as `raw_adc`, `voltage_mv`, `current_raw_ma`, `wifi_rssi`, `uptime_seconds` and `firmware`.
 
 ## Duplicate legacy MQTT entities
 
-Firmware 6.1.0 and older could publish Home Assistant MQTT Discovery configuration. Firmware 6.2.0 removes discovery publication, but retained discovery `config` messages may still exist in the broker. Confirm the custom integration is working before deleting old retained discovery configuration/entities. Never delete the live raw state topic used by JoJo Tank Monitor.
+Firmware 6.1.0 and older could publish Home Assistant MQTT Discovery configuration. Disabling discovery does not delete retained discovery `config` messages in the broker. Confirm the custom integration is working before deleting old retained discovery configuration/entities. Never delete the live raw state topic used by JoJo Tank Monitor.
 
 ## Tank percentage, depth or litres look wrong
 
@@ -44,16 +44,6 @@ https://wiki.dfrobot.com/kit0139/docs/18950
 
 Do not apply a wiring diagram blindly to a transmitter with a different datasheet or pinout.
 
-## Refill was not detected
-
-Refill detection is deliberately filtered to reject noise. It uses the configured refill threshold, a median of recent readings and sustained confirmation. A brief top-up can therefore be too small or too short to qualify. Confirm that the actual sustained increase exceeded the configured threshold before lowering it.
-
-The reference threshold is 75 L. Lower thresholds increase sensitivity to measurement recovery/noise.
-
-## Refill looks duplicated or incorrect
-
-Check the refill history start/end values and the raw level history around the event. A refill remains open while filtered readings continue rising and closes after the configured timeout. Do not count intermediate rises as separate physical refills. Device restarts or long telemetry gaps establish a new detection baseline rather than continuing an uncertain in-progress event.
-
 ## Low Water does not switch where expected
 
 Check the configured Low Water Level. The binary sensor uses hysteresis to prevent rapid on/off switching near the threshold, so its recovery point is intentionally not identical to its trip point. Also check `Arduino Online`; stale last-known values should not be treated as proof of the current physical water level.
@@ -66,7 +56,7 @@ Invalid, unavailable or stale weather data falls back to raw depth for live meas
 
 ## Home Assistant restart/reload behaviour
 
-The last valid measurement and completed refill history are persisted. After restart, stored values may reappear before a new live MQTT message arrives; this does not prove current connectivity. Arduino Online should only recover when valid live telemetry is received.
+The last valid measurement and its timestamp are persisted. After restart, stored values may reappear before a new live MQTT message arrives; this does not prove current connectivity. Arduino Online should only recover when valid live telemetry is received.
 
 ## HACS update appears not to take effect
 
@@ -80,4 +70,4 @@ After upload, use Serial Monitor at 9600 baud and confirm Wi-Fi connection, MQTT
 
 ## Before reporting a defect
 
-Capture the integration version, firmware version, relevant configured values, the raw MQTT payload (with credentials removed), Arduino Online/Last Reading status and the approximate time of the event. For calculation/refill issues, include a short Home Assistant history export around the event when possible.
+Capture the integration version, firmware version, relevant configured values, the raw MQTT payload (with credentials removed), Arduino Online/Last Reading status and the approximate time of the event. For calculation issues, include a short Home Assistant history export around the event when possible.

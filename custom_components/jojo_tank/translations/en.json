@@ -13,16 +13,14 @@
           "empty_current": "Empty calibration current (mA)",
           "full_current": "Full calibration current (mA)",
           "sense_resistor": "Sense resistor (ohm)",
-          "refill_threshold": "Refill detection threshold (L)",
-          "refill_timeout": "Refill end timeout (minutes)",
           "minimum_level": "Low water level (%)",
           "estimation_reserve_level": "Estimation reserve level (%)",
           "telemetry_timeout": "Arduino offline timeout (minutes)",
           "temperature_compensation": "Enable ambient temperature correction (trial)",
           "weather_entity": "Weather entity",
-          "temperature_reference": "Correction starts above (\u00b0C)",
-          "temperature_coefficient": "Correction per degree (mm/\u00b0C, 0\u201310)",
-          "temperature_cap": "Maximum correction (mm, 0\u2013100)"
+          "temperature_reference": "Correction starts above (°C)",
+          "temperature_coefficient": "Correction per degree (mm/°C, 0–10)",
+          "temperature_cap": "Maximum correction (mm, 0–100)"
         }
       }
     },
@@ -32,7 +30,7 @@
       "minimum_level_range": "Low water level must be between 0 and 100%.",
       "estimation_reserve_level_range": "Estimation reserve level must be between 0 and 100%.",
       "invalid_number": "Enter a finite numeric value.",
-      "temperature_setting_range": "Use 0\u201345\u00b0C reference, 0\u201310 mm/\u00b0C coefficient and 0\u2013100 mm cap.",
+      "temperature_setting_range": "Use 0–45°C reference, 0–10 mm/°C coefficient and 0–100 mm cap.",
       "invalid_weather_entity": "Enter a weather entity such as weather.forecast_home."
     },
     "abort": {
@@ -42,39 +40,22 @@
   "options": {
     "step": {
       "init": {
-        "title": "Tank calibration, dimensions and refill detection",
-        "description": "Choose what you would like to configure.",
-        "menu_options": {
-          "settings": "Tank Settings",
-          "reset_refill_history": "Clear Refill Data"
-        }
-      },
-      "settings": {
         "title": "Tank Settings",
-        "description": "The refill threshold is used exactly as configured, with median filtering and sustained confirmation. Last known measurements remain visible when the Arduino is offline. Low Water Level controls the warning sensor; Estimation Reserve Level is independent. Ambient correction is an optional trial, not a validated accuracy model. Unavailable or stale weather uses raw depth. Level and volume remain capped at configured capacity.",
+        "description": "Last known measurements remain visible when the Arduino is offline. Low Water Level controls the warning sensor; Estimation Reserve Level is independent. Ambient correction is an optional trial, not a validated accuracy model. Unavailable or stale weather uses raw depth. Level and volume remain capped at configured capacity.",
         "data": {
           "tank_capacity": "Tank capacity (L)",
           "tank_height": "Tank height (mm)",
           "empty_current": "Empty calibration current (mA)",
           "full_current": "Full calibration current (mA)",
           "sense_resistor": "Sense resistor (ohm)",
-          "refill_threshold": "Refill detection threshold (L)",
-          "refill_timeout": "Refill end timeout (minutes)",
           "minimum_level": "Low water level (%)",
           "estimation_reserve_level": "Estimation reserve level (%)",
           "telemetry_timeout": "Arduino offline timeout (minutes)",
           "temperature_compensation": "Enable ambient temperature correction (trial)",
           "weather_entity": "Weather entity",
-          "temperature_reference": "Correction starts above (\u00b0C)",
-          "temperature_coefficient": "Correction per degree (mm/\u00b0C, 0\u201310)",
-          "temperature_cap": "Maximum correction (mm, 0\u2013100)"
-        }
-      },
-      "reset_refill_history": {
-        "title": "Clear Refill Data",
-        "description": "Clear all stored refill events, the last refill amount/time and active refill tracking. Home Assistant Recorder statistics are retained.",
-        "data": {
-          "reset_refill_history": "I understand \u2014 clear the stored refill data"
+          "temperature_reference": "Correction starts above (°C)",
+          "temperature_coefficient": "Correction per degree (mm/°C, 0–10)",
+          "temperature_cap": "Maximum correction (mm, 0–100)"
         }
       }
     },
@@ -84,7 +65,7 @@
       "minimum_level_range": "Low water level must be between 0 and 100%.",
       "estimation_reserve_level_range": "Estimation reserve level must be between 0 and 100%.",
       "invalid_number": "Enter a finite numeric value.",
-      "temperature_setting_range": "Use 0\u201345\u00b0C reference, 0\u201310 mm/\u00b0C coefficient and 0\u2013100 mm cap.",
+      "temperature_setting_range": "Use 0–45°C reference, 0–10 mm/°C coefficient and 0–100 mm cap.",
       "invalid_weather_entity": "Enter a weather entity such as weather.forecast_home."
     }
   }

@@ -1,4 +1,4 @@
-"""Weather fallback, electrical preservation and refill artifact regressions."""
+"""Weather fallback, electrical preservation and measurement regressions."""
 import unittest
 from datetime import timedelta
 from types import SimpleNamespace
@@ -55,18 +55,12 @@ class CompensationTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(calculations.level(p,self.h.entry),100)
         self.assertEqual(calculations.volume(p,self.h.entry),5250)
 
-    async def test_weather_changes_cannot_create_refill_and_real_refill_works(self):
-        for t in [20]*8+[35]*8+[20]*8+[35]*8:
-            self.weather(t)
+    async def test_weather_changes_update_corrected_measurement(self):
+        for temperature, correction in [(20, 0), (35, 75), (20, 0)]:
+            self.weather(temperature)
             self.h.send(4200)
-        self.assertFalse(self.h.runtime['refilling'])
-        self.assertEqual(self.h.runtime['refill_history'],[])
-        for _ in range(6):
-            self.weather(35)
-            self.h.send(4700)
-        self.assertTrue(self.h.runtime['refilling'])
-        self.h.settle()
-        self.assertEqual(self.h.runtime['refill_history'][0]['amount_l'],500)
+            self.assertEqual(self.h.runtime['latest']['_temperature_correction_mm'], correction)
+            self.assertAlmostEqual(calculations.raw_depth(self.h.runtime['latest'], self.h.entry), 1520)
 
     async def test_mqtt_cannot_inject_correction_and_reload_preserves_snapshot(self):
         self.weather(35)

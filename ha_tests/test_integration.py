@@ -16,14 +16,13 @@ def config():
     return {
         'tank_name':'JoJo Water Tank', 'mqtt_topic':'test/jojo/state',
         'tank_capacity':5250.0, 'tank_height':1850.0, 'sense_resistor':120.0,
-        'empty_current':4.0, 'full_current':11.5, 'refill_threshold':75.0,
-        'refill_timeout':15.0, 'telemetry_timeout':15.0,
+        'empty_current':4.0, 'full_current':11.5, 'telemetry_timeout':15.0,
         'minimum_level':20.0, 'estimation_reserve_level':10.0,
     }
 
 
 async def setup(hass, options=None):
-    entry = MockConfigEntry(domain=DOMAIN, data=config(), title='JoJo Water Tank', unique_id='test/jojo/state', options=options or {})
+    entry = MockConfigEntry(domain=DOMAIN, data=config(), title='JoJo Water Tank', unique_id='test/jojo/state', version=2, options=options or {})
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
@@ -91,37 +90,51 @@ async def test_unload_removes_subscription_and_runtime(hass, mqtt_mock):
     assert entry.entry_id not in hass.data[DOMAIN]
 
 
-async def test_options_flow_applies_exact_threshold_and_timeout(hass, mqtt_mock):
+async def test_options_flow_applies_timeout(hass, mqtt_mock):
     entry = await setup(hass)
     result = await hass.config_entries.options.async_init(entry.entry_id)
-    result = await hass.config_entries.options.async_configure(result['flow_id'], {'next_step_id':'settings'})
-    assert result['step_id'] == 'settings'
+    assert result['step_id'] == 'init'
     settings = {key:value for key,value in config().items() if key not in ('tank_name','mqtt_topic')}
-    settings.update(refill_threshold=110.0, telemetry_timeout=25.0)
+    settings.update(telemetry_timeout=25.0)
     result = await hass.config_entries.options.async_configure(result['flow_id'], settings)
     await hass.async_block_till_done()
     assert result['type'] == 'create_entry'
-    assert entry.options['refill_threshold'] == 110.0
-    assert float(hass.states.get(entity_id(hass,entry,'sensor','refill_threshold')).state) == 110.0
+    assert entry.options['telemetry_timeout'] == 25.0
 
 
-async def test_sustained_100_l_refill_records_once_and_survives_reload(hass, mqtt_mock, freezer):
-    entry = await setup(hass)
-    for voltage in [1200] * 8 + [1217.142857142857] * 8:
-        freezer.tick(timedelta(minutes=5))
-        async_fire_time_changed(hass, dt_util.utcnow())
-        await hass.async_block_till_done()
-        await send(hass, voltage=voltage)
-    freezer.tick(timedelta(minutes=20))
-    async_fire_time_changed(hass, dt_util.utcnow())
+async def test_v1_migration_preserves_entry_and_removes_only_obsolete_entities(hass, mqtt_mock):
+    from homeassistant.helpers.storage import Store
+
+    entry = MockConfigEntry(domain=DOMAIN, data=dict(config(), refill_threshold=75.0,
+        refill_timeout=15.0), title='JoJo Water Tank', unique_id='test/jojo/state',
+        version=1, options={'refill_threshold': 110.0, 'minimum_level': 23.0})
+    entry.add_to_hass(hass)
+    registry = er.async_get(hass)
+    kept = registry.async_get_or_create('sensor', DOMAIN, f'{entry.entry_id}_volume',
+        config_entry=entry, suggested_object_id='custom_tank_volume')
+    obsolete = ('refill_status', 'refill_threshold', 'last_refill_amount',
+                'last_refill_time', 'last_refill', 'refill_history')
+    for key in obsolete:
+        registry.async_get_or_create('sensor', DOMAIN, f'{entry.entry_id}_{key}', config_entry=entry)
+    stamp = dt_util.utcnow().isoformat()
+    store = Store(hass, 1, f'{DOMAIN}.{entry.entry_id}')
+    await store.async_save({'latest': {'voltage_mv': 1200}, 'last_reading': stamp,
+                            'last_refill_amount': 500, 'refill_history': [{}]})
+    assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
-    history_id = entity_id(hass,entry,'sensor','refill_history')
-    state = hass.states.get(history_id)
-    assert state.state == '1'
-    assert state.attributes['events'][0]['amount_l'] == 100
-    assert await hass.config_entries.async_reload(entry.entry_id)
-    await hass.async_block_till_done()
-    assert hass.states.get(history_id).attributes['events'][0]['amount_l'] == 100
+    assert entry.version == 2
+    assert entry.options == {'minimum_level': 23.0}
+    assert entry.data == config()
+    assert entity_id(hass, entry, 'sensor', 'volume') == kept.entity_id
+    assert float(hass.states.get(kept.entity_id).state) == 4200
+    assert hass.states.get(entity_id(hass,entry,'binary_sensor','arduino_online')).state == 'off'
+    for key in obsolete:
+        assert entity_id(hass, entry, 'sensor', key) is None
+    saved = await Store(hass, 1, f'{DOMAIN}.{entry.entry_id}').async_load()
+    assert set(saved) == {'latest', 'last_reading'}
+    assert saved['last_reading'] == stamp
+    await send(hass, voltage=1260)
+    assert float(hass.states.get(kept.entity_id).state) == 4550
 
 
 async def test_weather_compensation_and_fallback(hass, mqtt_mock, freezer):

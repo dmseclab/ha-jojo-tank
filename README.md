@@ -2,14 +2,14 @@
 
 **JoJo Tank Monitor** is an open-source Home Assistant custom integration for monitoring JoJo Tanks and other water-storage tanks from MQTT telemetry produced by an Arduino-compatible controller and a 4–20 mA level/pressure sensor.
 
-The integration converts raw telemetry into tank percentage, water depth, available litres, low-water state, refill detection/history and diagnostics. Tank calibration and behaviour are configured in Home Assistant; the Arduino remains the telemetry source.
+The integration converts raw telemetry into tank percentage, water depth, available litres, low-water state and diagnostics. Tank calibration and behaviour are configured in Home Assistant; the Arduino remains the telemetry source.
 
-## Stable release
+## Integration version
 
-**JoJo Tank Monitor integration: v1.0.0**  
+**JoJo Tank Monitor integration: v2.0.0**  
 **Validated reference Arduino firmware: 6.1.0**
 
-Integration v1.0.0 completed clean-install acceptance testing on a fresh Home Assistant OS/HACS environment on 2026-10-17. Arduino firmware is versioned and validated separately; firmware changes do not share the integration release lifecycle.
+The preceding v1.0.0 release completed clean-install acceptance on 2026-10-17. Version 2.0.0 simplifies the integration to tank monitoring. Arduino firmware is versioned and validated separately; firmware changes do not share the integration release lifecycle.
 
 ## Features
 
@@ -21,9 +21,8 @@ Integration v1.0.0 completed clean-install acceptance testing on a fresh Home As
 - Raw ADC, voltage, current, Wi-Fi, uptime and firmware diagnostics
 - Configurable low-water threshold with hysteresis
 - Independent estimation reserve level
-- Filtered refill detection with persistent refill history
 - Last-known-value handling and Arduino Online status during telemetry loss
-- Persistent state/history across Home Assistant restarts
+- Persistent last-known measurements across Home Assistant restarts
 - Optional ambient-temperature correction, disabled by default
 - Home Assistant Recorder support without requiring InfluxDB or Grafana
 - MIT licensed
@@ -55,19 +54,18 @@ The validated reference installation uses:
 | Full calibration | 11.50 mA |
 | Sense resistor | 120 ohm |
 | Publish interval | 5 minutes |
-| Refill threshold | 75 L |
-| Refill end timeout | 15 minutes |
 | Arduino offline timeout | 15 minutes |
 | Estimation reserve | 10% |
-| Refill history retention | 60 days / max 100 events |
 
 These values describe the reference installation; other tanks/sensors must be calibrated to their own hardware.
 
-## Refill detection and history
+## Telemetry freshness
 
-The configured refill threshold is authoritative. Refill detection uses recent readings and sustained filtered confirmation to reject sensor noise while the normal tank level/depth/volume entities remain unsmoothed. Completed events store the start volume, end volume, net amount and time, and persist across Home Assistant restarts.
+Telemetry expiry does not erase the last valid tank reading. Instead, `Arduino Online` becomes disconnected and the retained measurements are marked stale. A later valid live payload restores normal online state. Retained MQTT startup data does not falsely prove live connectivity.
 
-Telemetry expiry does not erase the last valid tank reading. Instead, `Arduino Online` becomes disconnected and the retained measurements are marked stale. A later valid live payload restores normal online state. Retained MQTT startup data does not falsely prove live connectivity or create refill events.
+## Upgrading from v1.0.0
+
+Back up Home Assistant before upgrading. Version 2 removes refill detection, its six sensors and related settings because changes in water level alone cannot reliably distinguish refills from measurement variation. Check dashboards, templates and automations for references to the removed sensors. The upgrade retains the existing tank configuration, remaining entity IDs and last valid measurement; it removes integration-specific refill history. No Recorder purge is performed. To roll back, restore the pre-upgrade backup rather than simply downgrading the integration.
 
 ## Low water and temperature correction
 
@@ -85,7 +83,7 @@ Ambient-temperature correction is optional and **disabled by default**. Enable i
 - [Arduino firmware](firmware/README.md)
 - [Changelog](CHANGELOG.md)
 
-The Arduino firmware is deliberately treated as a related but separate component. Integration v1.0.0 retains firmware 6.1.0 as the validated production firmware; later firmware revisions must complete their own physical validation before promotion.
+The Arduino firmware is deliberately treated as a related but separate component. Integration v2.0.0 retains firmware 6.1.0 as the validated production firmware; later firmware revisions must complete their own physical validation before promotion.
 
 ## Development checks
 
